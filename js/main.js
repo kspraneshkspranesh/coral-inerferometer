@@ -16,6 +16,7 @@ import { BackdropRenderer } from "./render/backdrop.js";
 import { BeamRenderer } from "./render/beamRenderer.js";
 import { GridRenderer } from "./render/gridRenderer.js";
 import { OscilloscopeRenderer } from "./render/oscilloscope.js";
+import { ParticleSystem } from "./render/particles.js";
 import { ScreenManager } from "./ui/screens.js";
 
 /**
@@ -38,6 +39,7 @@ const backdrop = new BackdropRenderer(46);
 const gridRenderer = new GridRenderer();
 const beamRenderer = new BeamRenderer();
 const oscilloscope = new OscilloscopeRenderer();
+const particles = new ParticleSystem();
 const moveHistory = new MoveHistory();
 const sound = new SoundEngine();
 
@@ -66,6 +68,7 @@ function startLevel(difficulty = "easy") {
   victoryTriggered = false;
   movesUsed = 0;
   moveHistory.clear();
+  particles.clear();
   currentLevel = loadLevelIntoGrid(reefGrid, difficulty);
   stateMachine.payload.moves = 0;
   stateMachine.payload.maxMoves = currentLevel.maxMoves;
@@ -118,8 +121,24 @@ function applyMoveOnCell(coord) {
     sound.playRotate();
   }
 
+  const center = reefGrid.cellToScreenCenter(coord.col, coord.row);
+  particles.emitSparks(
+    center.x,
+    center.y,
+    targetCell?.type === CELL_TYPES.SHIFTER ? "#b388ff" : "#38efd4"
+  );
+
   movesUsed++;
   recalcBeams();
+  for (const [key, info] of beamState.interferences.entries()) {
+    if (info.count >= 2) {
+      const [c, r] = key.split(",").map(Number);
+      const pos = reefGrid.cellToScreenCenter(c, r);
+      const rColor =
+        info.interferenceType === "constructive" ? "#38efd4" : "#ff6b8b";
+      particles.emitRipple(pos.x, pos.y, rColor, 38);
+    }
+  }
   if (hazardStatus.triggeredCount > prevHazards) {
     sound.playHazard();
   }
@@ -204,6 +223,7 @@ window.addEventListener("keydown", (event) => {
 function update(dt) {
   if (stateMachine.current === GAME_STATES.PAUSED) return;
   backdrop.update(dt);
+  particles.update(dt);
 
   if (stateMachine.current === GAME_STATES.PLAYING) {
     let allCharged = resonatorStatus.allSatisfied;
@@ -211,12 +231,17 @@ function update(dt) {
       for (let c = 0; c < reefGrid.cols; c++) {
         const cell = reefGrid.getCell(c, r);
         if (!cell || cell.type !== CELL_TYPES.RESONATOR) continue;
+        const prevCharge = cell.charge ?? 0;
         const target = cell.satisfied ? 1 : 0;
         const speed = cell.satisfied ? 1.8 : 2.5;
         if (cell.charge < target) {
           cell.charge = Math.min(1, cell.charge + dt * speed);
         } else if (cell.charge > target) {
           cell.charge = Math.max(0, cell.charge - dt * speed);
+        }
+        if (prevCharge < 0.98 && cell.charge >= 0.98) {
+          const pos = reefGrid.cellToScreenCenter(c, r);
+          particles.emitBloom(pos.x, pos.y, cell.invertGoal ? "#ff6b8b" : "#38efd4");
         }
         if (cell.charge < 0.98) allCharged = false;
       }
@@ -242,6 +267,7 @@ function render(elapsed, fps) {
   ) {
     gridRenderer.render(ctx, reefGrid, elapsed);
     beamRenderer.render(ctx, reefGrid, beamState, elapsed);
+    particles.render(ctx);
     oscilloscope.render(ctx, width, height, reefGrid, beamState, elapsed);
   }
 
