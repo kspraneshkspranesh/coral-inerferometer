@@ -1,3 +1,4 @@
+import { SoundEngine } from "./audio/synth.js";
 import { CanvasManager } from "./engine/canvas.js";
 import { GameLoop } from "./engine/loop.js";
 import { GAME_STATES, StateMachine } from "./engine/stateMachine.js";
@@ -38,6 +39,7 @@ const gridRenderer = new GridRenderer();
 const beamRenderer = new BeamRenderer();
 const oscilloscope = new OscilloscopeRenderer();
 const moveHistory = new MoveHistory();
+const sound = new SoundEngine();
 
 let beamState = { segments: [], arrivals: new Map(), interferences: new Map() };
 let resonatorStatus = { total: 0, satisfiedCount: 0, allSatisfied: false };
@@ -106,9 +108,21 @@ canvasEl.addEventListener("pointerleave", () => {
 });
 
 function applyMoveOnCell(coord) {
+  const prevHazards = hazardStatus.triggeredCount;
+  const targetCell = coord ? reefGrid.getCell(coord.col, coord.row) : null;
   if (!interactWithCell(reefGrid, coord, moveHistory)) return;
+
+  if (targetCell?.type === CELL_TYPES.SHIFTER) {
+    sound.playShift();
+  } else {
+    sound.playRotate();
+  }
+
   movesUsed++;
   recalcBeams();
+  if (hazardStatus.triggeredCount > prevHazards) {
+    sound.playHazard();
+  }
   updateMoveHud();
   if (
     currentLevel?.maxMoves &&
@@ -122,6 +136,7 @@ function applyMoveOnCell(coord) {
 function undoLastMove() {
   if (stateMachine.current !== GAME_STATES.PLAYING) return;
   if (!moveHistory.undo(reefGrid)) return;
+  sound.playUndo();
   movesUsed = Math.max(0, movesUsed - 1);
   recalcBeams();
   updateMoveHud();
@@ -135,6 +150,14 @@ canvasEl.addEventListener("click", (event) => {
   applyMoveOnCell(coord);
 });
 
+function toggleMute() {
+  const muted = sound.toggleMute();
+  stateMachine.payload.muted = muted;
+  const btn = document.getElementById("btn-mute");
+  if (btn) btn.textContent = muted ? "Sound: Off" : "Sound: On";
+}
+
+window.addEventListener("reef:toggleMute", toggleMute);
 window.addEventListener("reef:undo", undoLastMove);
 window.addEventListener("reef:reset", () => {
   if (stateMachine.current !== GAME_STATES.PLAYING) return;
@@ -172,6 +195,9 @@ window.addEventListener("keydown", (event) => {
   } else if (key === "z") {
     event.preventDefault();
     undoLastMove();
+  } else if (key === "m") {
+    event.preventDefault();
+    toggleMute();
   }
 });
 
@@ -198,6 +224,7 @@ function update(dt) {
 
     if (allCharged && hazardStatus.safe && !victoryTriggered) {
       victoryTriggered = true;
+      sound.playResonanceChord();
       stateMachine.transition(GAME_STATES.VICTORY);
     }
   }

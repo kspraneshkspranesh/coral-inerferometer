@@ -128,14 +128,19 @@ export class ScreenManager {
     const moves = payload.moves ?? 0;
     const maxMoves = payload.maxMoves;
     const movesText = maxMoves ? `Moves: ${moves}/${maxMoves}` : `Moves: ${moves}`;
+    const muteLabel = payload.muted ? "Sound: Off" : "Sound: On";
     hud.innerHTML = `
       <div class="hud-badge">Level: ${diff} · <span id="hud-moves">${movesText}</span></div>
       <div class="hud-actions">
+        <button class="btn btn-small" id="btn-mute" data-action="mute">${muteLabel}</button>
         <button class="btn btn-small" data-action="undo">Undo (Z)</button>
         <button class="btn btn-small" data-action="reset">Reset</button>
         <button class="btn btn-small" data-action="pause">Pause (Esc)</button>
       </div>
     `;
+    hud.querySelector('[data-action="mute"]').addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent("reef:toggleMute"));
+    });
     hud.querySelector('[data-action="undo"]').addEventListener("click", () => {
       window.dispatchEvent(new CustomEvent("reef:undo"));
     });
