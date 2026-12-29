@@ -56,6 +56,8 @@ export class ScreenManager {
       this.overlayEl.appendChild(this._buildPaused(payload));
     } else if (state === GAME_STATES.VICTORY) {
       this.overlayEl.appendChild(this._buildVictory(payload));
+    } else if (state === GAME_STATES.GAME_OVER) {
+      this.overlayEl.appendChild(this._buildGameOver(payload));
     }
   }
 
@@ -123,21 +125,18 @@ export class ScreenManager {
     const hud = document.createElement("div");
     hud.className = "playing-hud";
     const diff = (payload.difficulty || "easy").toUpperCase();
+    const moves = payload.moves ?? 0;
+    const maxMoves = payload.maxMoves;
+    const movesText = maxMoves ? `Moves: ${moves}/${maxMoves}` : `Moves: ${moves}`;
     hud.innerHTML = `
-      <div class="hud-badge">Level: ${diff}</div>
+      <div class="hud-badge">Level: ${diff} · <span id="hud-moves">${movesText}</span></div>
       <div class="hud-actions">
-        <button class="btn btn-small" data-action="victory-preview">Test Victory</button>
         <button class="btn btn-small" data-action="pause">Pause (Esc)</button>
       </div>
     `;
     hud.querySelector('[data-action="pause"]').addEventListener("click", () => {
       this.sm.transition(GAME_STATES.PAUSED);
     });
-    hud
-      .querySelector('[data-action="victory-preview"]')
-      .addEventListener("click", () => {
-        this.sm.transition(GAME_STATES.VICTORY);
-      });
     return hud;
   }
 
@@ -193,6 +192,28 @@ export class ScreenManager {
       this.sm.transition(GAME_STATES.PLAYING, { difficulty: nextDiff });
     });
     card.querySelector('[data-action="replay"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.PLAYING);
+    });
+    card.querySelector('[data-action="levels"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.LEVEL_SELECT);
+    });
+    return card;
+  }
+
+  _buildGameOver(payload) {
+    const card = document.createElement("div");
+    card.className = "screen-card fade-in";
+    const diff = (payload.difficulty || "hard").toUpperCase();
+    card.innerHTML = `
+      <p class="eyebrow">${diff} · Energy Depleted</p>
+      <h2>Calibration Failed</h2>
+      <p class="subtitle">You exceeded the move budget before stabilizing the reef.</p>
+      <div class="btn-row">
+        <button class="btn btn-primary" data-action="retry">Retry Level</button>
+        <button class="btn btn-secondary" data-action="levels">Levels</button>
+      </div>
+    `;
+    card.querySelector('[data-action="retry"]').addEventListener("click", () => {
       this.sm.transition(GAME_STATES.PLAYING);
     });
     card.querySelector('[data-action="levels"]').addEventListener("click", () => {

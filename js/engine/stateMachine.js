@@ -7,6 +7,7 @@ export const GAME_STATES = Object.freeze({
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
   VICTORY: "VICTORY",
+  GAME_OVER: "GAME_OVER",
 });
 
 export class StateMachine {

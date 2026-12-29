@@ -35,7 +35,16 @@ let beamState = { segments: [], arrivals: new Map(), interferences: new Map() };
 let resonatorStatus = { total: 0, satisfiedCount: 0, allSatisfied: false };
 let hazardStatus = { total: 0, triggeredCount: 0, safe: true };
 let currentLevel = null;
+let movesUsed = 0;
 let victoryTriggered = false;
+
+function updateMoveHud() {
+  const el = document.getElementById("hud-moves");
+  if (!el || !currentLevel) return;
+  el.textContent = currentLevel.maxMoves
+    ? `Moves: ${movesUsed}/${currentLevel.maxMoves}`
+    : `Moves: ${movesUsed}`;
+}
 
 function recalcBeams() {
   beamState = traceBeams(reefGrid);
@@ -45,9 +54,13 @@ function recalcBeams() {
 
 function startLevel(difficulty = "easy") {
   victoryTriggered = false;
+  movesUsed = 0;
   currentLevel = loadLevelIntoGrid(reefGrid, difficulty);
+  stateMachine.payload.moves = 0;
+  stateMachine.payload.maxMoves = currentLevel.maxMoves;
   reefGrid.computeLayout(canvasMgr.width, canvasMgr.height);
   recalcBeams();
+  updateMoveHud();
 }
 
 startLevel("easy");
@@ -93,7 +106,16 @@ canvasEl.addEventListener("click", (event) => {
   const cell = reefGrid.getCell(coord.col, coord.row);
   if (cell && !cell.locked && cell.type === CELL_TYPES.SHIFTER) {
     cell.phaseShift = ((cell.phaseShift ?? 0) + Math.PI / 2) % (Math.PI * 2);
+    movesUsed++;
     recalcBeams();
+    updateMoveHud();
+    if (
+      currentLevel?.maxMoves &&
+      movesUsed >= currentLevel.maxMoves &&
+      !(resonatorStatus.allSatisfied && hazardStatus.safe)
+    ) {
+      stateMachine.transition(GAME_STATES.GAME_OVER);
+    }
     return;
   }
 
@@ -105,7 +127,16 @@ canvasEl.addEventListener("click", (event) => {
       cell.type === CELL_TYPES.SPLITTER);
   if (rotatable) {
     cell.rotation = (cell.rotation + 90) % 360;
+    movesUsed++;
     recalcBeams();
+    updateMoveHud();
+    if (
+      currentLevel?.maxMoves &&
+      movesUsed >= currentLevel.maxMoves &&
+      !(resonatorStatus.allSatisfied && hazardStatus.safe)
+    ) {
+      stateMachine.transition(GAME_STATES.GAME_OVER);
+    }
   }
 });
 
