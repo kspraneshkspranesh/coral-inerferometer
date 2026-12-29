@@ -4,6 +4,7 @@ import { GAME_STATES, StateMachine } from "./engine/stateMachine.js";
 import { traceBeams } from "./game/beamEngine.js";
 import { CELL_TYPES, ReefGrid } from "./game/grid.js";
 import { evaluateHazards } from "./game/hazards.js";
+import { loadLevelIntoGrid } from "./game/levels.js";
 import { evaluateResonators } from "./game/resonator.js";
 import { BackdropRenderer } from "./render/backdrop.js";
 import { BeamRenderer } from "./render/beamRenderer.js";
@@ -33,6 +34,7 @@ const beamRenderer = new BeamRenderer();
 let beamState = { segments: [], arrivals: new Map(), interferences: new Map() };
 let resonatorStatus = { total: 0, satisfiedCount: 0, allSatisfied: false };
 let hazardStatus = { total: 0, triggeredCount: 0, safe: true };
+let currentLevel = null;
 let victoryTriggered = false;
 
 function recalcBeams() {
@@ -41,47 +43,18 @@ function recalcBeams() {
   hazardStatus = evaluateHazards(reefGrid, beamState);
 }
 
-function seedDemoEmitters() {
+function startLevel(difficulty = "easy") {
   victoryTriggered = false;
-  reefGrid.reset();
-  reefGrid.setCell(1, 2, {
-    type: CELL_TYPES.EMITTER,
-    rotation: 0,
-    color: "#38efd4",
-    phase: 0,
-    locked: true,
-  });
-  reefGrid.setCell(4, 2, {
-    type: CELL_TYPES.SPLITTER,
-    rotation: 0,
-  });
-  reefGrid.setCell(6, 2, {
-    type: CELL_TYPES.SHIFTER,
-    phaseShift: Math.PI / 2,
-  });
-  reefGrid.setCell(4, 4, {
-    type: CELL_TYPES.MIRROR,
-    rotation: 0,
-  });
-  reefGrid.setCell(7, 4, {
-    type: CELL_TYPES.DEADZONE,
-  });
-  reefGrid.setCell(2, 4, {
-    type: CELL_TYPES.ROCK,
-  });
-  reefGrid.setCell(8, 2, {
-    type: CELL_TYPES.RESONATOR,
-    requiredAmplitude: 0.5,
-    requiredPhase: Math.PI / 2,
-  });
+  currentLevel = loadLevelIntoGrid(reefGrid, difficulty);
+  reefGrid.computeLayout(canvasMgr.width, canvasMgr.height);
   recalcBeams();
 }
 
-seedDemoEmitters();
+startLevel("easy");
 
-stateMachine.subscribe((next, prev) => {
+stateMachine.subscribe((next, prev, payload) => {
   if (next === GAME_STATES.PLAYING && prev !== GAME_STATES.PAUSED) {
-    seedDemoEmitters();
+    startLevel(payload.difficulty || "easy");
   }
 });
 
