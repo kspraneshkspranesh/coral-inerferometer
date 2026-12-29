@@ -1,14 +1,16 @@
 import { CanvasManager } from "./engine/canvas.js";
 import { GameLoop } from "./engine/loop.js";
 import { GAME_STATES, StateMachine } from "./engine/stateMachine.js";
-import { ReefGrid } from "./game/grid.js";
+import { traceBeams } from "./game/beamEngine.js";
+import { CELL_TYPES, ReefGrid } from "./game/grid.js";
 import { BackdropRenderer } from "./render/backdrop.js";
+import { BeamRenderer } from "./render/beamRenderer.js";
 import { GridRenderer } from "./render/gridRenderer.js";
 import { ScreenManager } from "./ui/screens.js";
 
 /**
- * Coral Interferometer — Phase 5 Entry Point
- * Integrates the 2D ReefGrid coordinate system and interactive hover/selection reticle.
+ * Coral Interferometer — Phase 6 Entry Point
+ * Adds coral wave emitters, directional beam propagation, and animated wave rays.
  */
 
 const canvasEl = document.getElementById("game-canvas");
@@ -24,6 +26,45 @@ const stateMachine = new StateMachine(GAME_STATES.MENU);
 new ScreenManager(overlayEl, stateMachine);
 const backdrop = new BackdropRenderer(46);
 const gridRenderer = new GridRenderer();
+const beamRenderer = new BeamRenderer();
+
+let beamState = { segments: [], arrivals: new Map() };
+
+function seedDemoEmitters() {
+  reefGrid.reset();
+  reefGrid.setCell(1, 2, {
+    type: CELL_TYPES.EMITTER,
+    rotation: 0,
+    color: "#38efd4",
+    phase: 0,
+    locked: true,
+  });
+  reefGrid.setCell(4, 2, {
+    type: CELL_TYPES.SPLITTER,
+    rotation: 0,
+  });
+  reefGrid.setCell(6, 2, {
+    type: CELL_TYPES.SHIFTER,
+    phaseShift: Math.PI / 2,
+  });
+  reefGrid.setCell(4, 4, {
+    type: CELL_TYPES.MIRROR,
+    rotation: 90,
+  });
+  reefGrid.setCell(8, 2, {
+    type: CELL_TYPES.MIRROR,
+    rotation: 0,
+  });
+  beamState = traceBeams(reefGrid);
+}
+
+seedDemoEmitters();
+
+stateMachine.subscribe((next, prev) => {
+  if (next === GAME_STATES.PLAYING && prev !== GAME_STATES.PAUSED) {
+    seedDemoEmitters();
+  }
+});
 
 function getCanvasCoords(event) {
   const rect = canvasEl.getBoundingClientRect();
@@ -53,8 +94,27 @@ canvasEl.addEventListener("pointerleave", () => {
 canvasEl.addEventListener("click", (event) => {
   if (stateMachine.current !== GAME_STATES.PLAYING) return;
   const { x, y } = getCanvasCoords(event);
-  const cell = reefGrid.screenToCell(x, y);
-  reefGrid.selected = cell;
+  const coord = reefGrid.screenToCell(x, y);
+  reefGrid.selected = coord;
+  if (!coord) return;
+
+  const cell = reefGrid.getCell(coord.col, coord.row);
+  if (cell && !cell.locked && cell.type === CELL_TYPES.SHIFTER) {
+    cell.phaseShift = ((cell.phaseShift ?? 0) + Math.PI / 2) % (Math.PI * 2);
+    beamState = traceBeams(reefGrid);
+    return;
+  }
+
+  const rotatable =
+    cell &&
+    !cell.locked &&
+    (cell.type === CELL_TYPES.EMITTER ||
+      cell.type === CELL_TYPES.MIRROR ||
+      cell.type === CELL_TYPES.SPLITTER);
+  if (rotatable) {
+    cell.rotation = (cell.rotation + 90) % 360;
+    beamState = traceBeams(reefGrid);
+  }
 });
 
 window.addEventListener("keydown", (event) => {
@@ -82,6 +142,7 @@ function render(elapsed, fps) {
     stateMachine.current === GAME_STATES.PAUSED
   ) {
     gridRenderer.render(ctx, reefGrid, elapsed);
+    beamRenderer.render(ctx, reefGrid, beamState, elapsed);
   }
 
   ctx.textAlign = "left";
