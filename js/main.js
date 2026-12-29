@@ -3,6 +3,7 @@ import { GameLoop } from "./engine/loop.js";
 import { GAME_STATES, StateMachine } from "./engine/stateMachine.js";
 import { traceBeams } from "./game/beamEngine.js";
 import { CELL_TYPES, ReefGrid } from "./game/grid.js";
+import { evaluateHazards } from "./game/hazards.js";
 import { evaluateResonators } from "./game/resonator.js";
 import { BackdropRenderer } from "./render/backdrop.js";
 import { BeamRenderer } from "./render/beamRenderer.js";
@@ -31,11 +32,13 @@ const beamRenderer = new BeamRenderer();
 
 let beamState = { segments: [], arrivals: new Map(), interferences: new Map() };
 let resonatorStatus = { total: 0, satisfiedCount: 0, allSatisfied: false };
+let hazardStatus = { total: 0, triggeredCount: 0, safe: true };
 let victoryTriggered = false;
 
 function recalcBeams() {
   beamState = traceBeams(reefGrid);
   resonatorStatus = evaluateResonators(reefGrid, beamState);
+  hazardStatus = evaluateHazards(reefGrid, beamState);
 }
 
 function seedDemoEmitters() {
@@ -59,6 +62,12 @@ function seedDemoEmitters() {
   reefGrid.setCell(4, 4, {
     type: CELL_TYPES.MIRROR,
     rotation: 0,
+  });
+  reefGrid.setCell(7, 4, {
+    type: CELL_TYPES.DEADZONE,
+  });
+  reefGrid.setCell(2, 4, {
+    type: CELL_TYPES.ROCK,
   });
   reefGrid.setCell(8, 2, {
     type: CELL_TYPES.RESONATOR,
@@ -157,7 +166,7 @@ function update(dt) {
       }
     }
 
-    if (allCharged && !victoryTriggered) {
+    if (allCharged && hazardStatus.safe && !victoryTriggered) {
       victoryTriggered = true;
       stateMachine.transition(GAME_STATES.VICTORY);
     }

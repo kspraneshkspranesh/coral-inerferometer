@@ -100,6 +100,10 @@ export class BeamRenderer {
           this._drawShifter(ctx, x, y, cellSize, cell);
         } else if (cell.type === CELL_TYPES.RESONATOR) {
           this._drawResonator(ctx, x, y, cellSize, cell, elapsed);
+        } else if (cell.type === CELL_TYPES.ROCK) {
+          this._drawRock(ctx, x, y, cellSize);
+        } else if (cell.type === CELL_TYPES.DEADZONE) {
+          this._drawDeadzone(ctx, x, y, cellSize, cell, elapsed);
         }
       }
     }
@@ -288,6 +292,64 @@ export class BeamRenderer {
       ? formatPhaseLabel(cell.requiredPhase)
       : `${cell.requiredAmplitude ?? 0.5}`;
     ctx.fillText(reqText, 0, 1);
+
+    ctx.restore();
+  }
+
+  _drawRock(ctx, x, y, cellSize) {
+    const r = cellSize * 0.34;
+    ctx.save();
+    ctx.translate(x, y);
+
+    ctx.fillStyle = "#162a38";
+    ctx.strokeStyle = "rgba(138, 180, 192, 0.35)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    const pts = 7;
+    for (let i = 0; i < pts; i++) {
+      const a = (i * Math.PI * 2) / pts;
+      const rad = r * (i % 2 === 0 ? 1 : 0.78);
+      const px = Math.cos(a) * rad;
+      const py = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawDeadzone(ctx, x, y, cellSize, cell, elapsed) {
+    const r = cellSize * 0.32;
+    const triggered = Boolean(cell.triggered);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Swirling abyssal vortex
+    ctx.fillStyle = triggered
+      ? "rgba(255, 60, 100, 0.28)"
+      : "rgba(32, 8, 24, 0.85)";
+    ctx.strokeStyle = triggered ? "#ff3b6b" : "rgba(255, 107, 139, 0.55)";
+    ctx.shadowColor = "#ff3b6b";
+    ctx.shadowBlur = triggered ? 16 : 6;
+    ctx.lineWidth = triggered ? 2.5 : 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotating inner hazard arcs
+    ctx.rotate(elapsed * (triggered ? 4 : 1.2));
+    ctx.strokeStyle = triggered ? "#ffd166" : "rgba(255, 107, 139, 0.65)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.55, i * Math.PI, i * Math.PI + Math.PI * 0.65);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
