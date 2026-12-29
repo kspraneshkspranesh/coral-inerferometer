@@ -1,17 +1,33 @@
 import { CanvasManager } from "./engine/canvas.js";
 import { GameLoop } from "./engine/loop.js";
+import { GAME_STATES, StateMachine } from "./engine/stateMachine.js";
+import { ScreenManager } from "./ui/screens.js";
 
 /**
- * Coral Interferometer — Phase 2 Entry Point
- * Initializes DPR-aware 2D canvas scaling and the requestAnimationFrame loop.
+ * Coral Interferometer — Phase 3 Entry Point
+ * Wires the StateMachine and ScreenManager overlay transitions into the game loop.
  */
 
 const canvasEl = document.getElementById("game-canvas");
+const overlayEl = document.getElementById("ui-overlay");
+
 const canvasMgr = new CanvasManager(canvasEl);
+const stateMachine = new StateMachine(GAME_STATES.MENU);
+new ScreenManager(overlayEl, stateMachine);
 
 let pulsePhase = 0;
 
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (stateMachine.current === GAME_STATES.PLAYING) {
+    stateMachine.transition(GAME_STATES.PAUSED);
+  } else if (stateMachine.current === GAME_STATES.PAUSED) {
+    stateMachine.transition(GAME_STATES.PLAYING);
+  }
+});
+
 function update(dt) {
+  if (stateMachine.current === GAME_STATES.PAUSED) return;
   pulsePhase += dt * 1.4;
 }
 
@@ -20,7 +36,6 @@ function render(elapsed, fps) {
   const cx = width / 2;
   const cy = height / 2;
 
-  // Deep-sea backdrop gradient
   const grad = ctx.createRadialGradient(
     cx,
     cy * 0.9,
@@ -35,7 +50,6 @@ function render(elapsed, fps) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // Animated concentric interferometer rings
   const baseRadius = Math.min(width, height) * 0.1;
   ctx.lineWidth = 1.5;
   for (let i = 1; i <= 4; i++) {
@@ -47,7 +61,6 @@ function render(elapsed, fps) {
     ctx.stroke();
   }
 
-  // Rotating phase sweep line
   const sweepAngle = elapsed * 0.75;
   const sweepRadius = baseRadius * 4;
   ctx.strokeStyle = "rgba(255, 107, 139, 0.45)";
@@ -60,25 +73,25 @@ function render(elapsed, fps) {
   );
   ctx.stroke();
 
-  // Title text
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#e6f7f5";
-  ctx.font = "600 28px 'Segoe UI', system-ui, sans-serif";
-  ctx.fillText("CORAL INTERFEROMETER", cx, cy - 12);
+  if (stateMachine.current === GAME_STATES.PLAYING) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(230, 247, 245, 0.75)";
+    ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(
+      `Reef Stage Active · ${(stateMachine.payload.difficulty || "easy").toUpperCase()}`,
+      cx,
+      cy + 6
+    );
+  }
 
-  ctx.fillStyle = "#38efd4";
-  ctx.font = "400 14px 'Segoe UI', system-ui, sans-serif";
-  ctx.fillText(
-    "Phase 2 · Engine Loop Active · Levels: Easy | Medium | Hard",
-    cx,
-    cy + 20
-  );
-
-  // Telemetry corner readout
   ctx.textAlign = "left";
-  ctx.fillStyle = "rgba(138, 180, 192, 0.8)";
+  ctx.fillStyle = "rgba(138, 180, 192, 0.75)";
   ctx.font = "12px Consolas, monospace";
-  ctx.fillText(`${width}x${height} @ ${dpr}x DPR · ${fps} FPS`, 16, 26);
+  ctx.fillText(
+    `${width}x${height} @ ${dpr}x · ${fps} FPS · ${stateMachine.current}`,
+    16,
+    height - 14
+  );
 }
 
 const loop = new GameLoop({ update, render });

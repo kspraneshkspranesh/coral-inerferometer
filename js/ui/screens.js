@@ -1,0 +1,203 @@
+import { GAME_STATES } from "../engine/stateMachine.js";
+
+const DIFFICULTY_META = [
+  {
+    id: "easy",
+    title: "Easy",
+    subtitle: "Shallow Lagoon",
+    description: "Single-beam reflection and basic coral node resonance.",
+    badgeClass: "badge-easy",
+  },
+  {
+    id: "medium",
+    title: "Medium",
+    subtitle: "Twilight Reef",
+    description: "Beam splitters and dual-wave phase alignment.",
+    badgeClass: "badge-medium",
+  },
+  {
+    id: "hard",
+    title: "Hard",
+    subtitle: "Abyssal Trench",
+    description: "Multi-emitter interference, cancellation & move limits.",
+    badgeClass: "badge-hard",
+  },
+];
+
+/**
+ * Manages DOM overlay screens for MENU, LEVEL_SELECT, PLAYING, PAUSED, and VICTORY.
+ */
+export class ScreenManager {
+  /**
+   * @param {HTMLElement} overlayEl
+   * @param {import("../engine/stateMachine.js").StateMachine} stateMachine
+   */
+  constructor(overlayEl, stateMachine) {
+    this.overlayEl = overlayEl;
+    this.sm = stateMachine;
+
+    this._render(this.sm.current, this.sm.payload);
+    this.sm.subscribe((next, _prev, payload) => {
+      this._render(next, payload);
+    });
+  }
+
+  _render(state, payload) {
+    this.overlayEl.innerHTML = "";
+    this.overlayEl.classList.toggle("interactive", state !== GAME_STATES.PLAYING);
+
+    if (state === GAME_STATES.MENU) {
+      this.overlayEl.appendChild(this._buildMenu());
+    } else if (state === GAME_STATES.LEVEL_SELECT) {
+      this.overlayEl.appendChild(this._buildLevelSelect());
+    } else if (state === GAME_STATES.PLAYING) {
+      this.overlayEl.appendChild(this._buildPlayingHud(payload));
+    } else if (state === GAME_STATES.PAUSED) {
+      this.overlayEl.appendChild(this._buildPaused(payload));
+    } else if (state === GAME_STATES.VICTORY) {
+      this.overlayEl.appendChild(this._buildVictory(payload));
+    }
+  }
+
+  _buildMenu() {
+    const card = document.createElement("div");
+    card.className = "screen-card fade-in";
+    card.innerHTML = `
+      <p class="eyebrow">Bioluminescent Wave Puzzle</p>
+      <h2>Coral Interferometer</h2>
+      <p class="subtitle">
+        Align reef reflectors, splitters, and phase shifters to awaken dormant coral nodes.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-primary" data-action="start">Play</button>
+        <button class="btn btn-secondary" data-action="levels">Select Level</button>
+      </div>
+    `;
+    card.querySelector('[data-action="start"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.PLAYING, { difficulty: "easy" });
+    });
+    card.querySelector('[data-action="levels"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.LEVEL_SELECT);
+    });
+    return card;
+  }
+
+  _buildLevelSelect() {
+    const wrap = document.createElement("div");
+    wrap.className = "screen-card screen-wide fade-in";
+
+    const cardsHtml = DIFFICULTY_META.map(
+      (lvl) => `
+      <button class="level-card" data-difficulty="${lvl.id}">
+        <span class="level-badge ${lvl.badgeClass}">${lvl.title}</span>
+        <strong>${lvl.subtitle}</strong>
+        <span class="level-desc">${lvl.description}</span>
+      </button>
+    `
+    ).join("");
+
+    wrap.innerHTML = `
+      <p class="eyebrow">Choose Reef Depth</p>
+      <h2>Select Difficulty</h2>
+      <div class="level-grid">${cardsHtml}</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" data-action="back">Back to Menu</button>
+      </div>
+    `;
+
+    wrap.querySelectorAll(".level-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.sm.transition(GAME_STATES.PLAYING, {
+          difficulty: btn.dataset.difficulty,
+        });
+      });
+    });
+
+    wrap.querySelector('[data-action="back"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.MENU);
+    });
+    return wrap;
+  }
+
+  _buildPlayingHud(payload) {
+    const hud = document.createElement("div");
+    hud.className = "playing-hud";
+    const diff = (payload.difficulty || "easy").toUpperCase();
+    hud.innerHTML = `
+      <div class="hud-badge">Level: ${diff}</div>
+      <div class="hud-actions">
+        <button class="btn btn-small" data-action="victory-preview">Test Victory</button>
+        <button class="btn btn-small" data-action="pause">Pause (Esc)</button>
+      </div>
+    `;
+    hud.querySelector('[data-action="pause"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.PAUSED);
+    });
+    hud
+      .querySelector('[data-action="victory-preview"]')
+      .addEventListener("click", () => {
+        this.sm.transition(GAME_STATES.VICTORY);
+      });
+    return hud;
+  }
+
+  _buildPaused(payload) {
+    const card = document.createElement("div");
+    card.className = "screen-card fade-in";
+    const diff = (payload.difficulty || "easy").toUpperCase();
+    card.innerHTML = `
+      <p class="eyebrow">${diff} · Reef Calibration Paused</p>
+      <h2>Paused</h2>
+      <div class="btn-col">
+        <button class="btn btn-primary" data-action="resume">Resume</button>
+        <button class="btn btn-secondary" data-action="levels">Change Level</button>
+        <button class="btn btn-secondary" data-action="menu">Main Menu</button>
+      </div>
+    `;
+    card.querySelector('[data-action="resume"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.PLAYING);
+    });
+    card.querySelector('[data-action="levels"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.LEVEL_SELECT);
+    });
+    card.querySelector('[data-action="menu"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.MENU);
+    });
+    return card;
+  }
+
+  _buildVictory(payload) {
+    const card = document.createElement("div");
+    card.className = "screen-card fade-in";
+    const diff = (payload.difficulty || "easy").toUpperCase();
+    const order = ["easy", "medium", "hard"];
+    const idx = order.indexOf(payload.difficulty || "easy");
+    const nextDiff = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : null;
+
+    card.innerHTML = `
+      <p class="eyebrow">${diff} · Harmonic Resonance Achieved</p>
+      <h2>Reef Restored!</h2>
+      <p class="subtitle">All coral resonator nodes are synchronized.</p>
+      <div class="btn-row">
+        ${
+          nextDiff
+            ? `<button class="btn btn-primary" data-action="next">Next: ${nextDiff.toUpperCase()}</button>`
+            : ""
+        }
+        <button class="btn btn-secondary" data-action="replay">Replay</button>
+        <button class="btn btn-secondary" data-action="levels">Levels</button>
+      </div>
+    `;
+
+    card.querySelector('[data-action="next"]')?.addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.PLAYING, { difficulty: nextDiff });
+    });
+    card.querySelector('[data-action="replay"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.PLAYING);
+    });
+    card.querySelector('[data-action="levels"]').addEventListener("click", () => {
+      this.sm.transition(GAME_STATES.LEVEL_SELECT);
+    });
+    return card;
+  }
+}
