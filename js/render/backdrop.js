@@ -33,6 +33,9 @@ const PALETTES = {
 export class BackdropRenderer {
   constructor(particleCount = 44) {
     this.time = 0;
+    this._reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.parallaxX = 0;
     this.parallaxY = 0;
     this.targetParallaxX = 0;
@@ -65,6 +68,7 @@ export class BackdropRenderer {
 
   /** @param {number} dt */
   update(dt) {
+    if (this._reducedMotion) return;
     this.time += dt;
 
     // Smoothly ease parallax offset

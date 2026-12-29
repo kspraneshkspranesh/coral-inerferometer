@@ -7,6 +7,12 @@ import { formatPhaseLabel } from "../game/interference.js";
  * and animated sinusoidal wave beams.
  */
 export class BeamRenderer {
+  constructor() {
+    this._reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  }
+
   /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {import("../game/grid.js").ReefGrid} grid
@@ -14,10 +20,11 @@ export class BeamRenderer {
    * @param {number} elapsed
    */
   render(ctx, grid, beamState, elapsed) {
-    this._renderBeams(ctx, grid, beamState.segments, elapsed);
-    this._renderComponents(ctx, grid, elapsed);
+    const animTime = this._reducedMotion ? 0 : elapsed;
+    this._renderBeams(ctx, grid, beamState.segments, animTime);
+    this._renderComponents(ctx, grid, animTime);
     if (beamState.interferences) {
-      this._renderInterferences(ctx, grid, beamState.interferences, elapsed);
+      this._renderInterferences(ctx, grid, beamState.interferences, animTime);
     }
   }
 
@@ -105,8 +112,25 @@ export class BeamRenderer {
         } else if (cell.type === CELL_TYPES.DEADZONE) {
           this._drawDeadzone(ctx, x, y, cellSize, cell, elapsed);
         }
+
+        if (cell.locked && cell.type !== CELL_TYPES.ROCK && cell.type !== CELL_TYPES.DEADZONE) {
+          this._drawLockPin(ctx, x, y, cellSize);
+        }
       }
     }
+  }
+
+  _drawLockPin(ctx, x, y, cellSize) {
+    const offset = cellSize * 0.34;
+    ctx.save();
+    ctx.fillStyle = "rgba(138, 180, 192, 0.85)";
+    ctx.strokeStyle = "#041019";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(x + offset, y - offset, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   _drawEmitter(ctx, x, y, cellSize, cell, elapsed) {

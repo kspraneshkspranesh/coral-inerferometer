@@ -176,6 +176,12 @@ body {
   border-color: var(--accent-cyan);
 }
 
+.btn:focus-visible,
+.level-card:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
 .btn-primary {
   background: linear-gradient(135deg, #169c8e, #24c8b4);
   color: #03151d;
@@ -438,6 +444,33 @@ body {
 @media (max-width: 680px) {
   .level-grid {
     grid-template-columns: 1fr;
+  }
+
+  #app {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .top-bar,
+  .bottom-bar {
+    padding: 8px 12px;
+    font-size: 0.78rem;
+  }
+
+  .btn-small {
+    padding: 5px 8px;
+    font-size: 0.74rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
+
+  .btn,
+  .level-card {
+    transition: none;
   }
 }
 
