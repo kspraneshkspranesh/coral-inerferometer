@@ -1,4 +1,5 @@
 import { GAME_STATES } from "../engine/stateMachine.js";
+import { loadProgress } from "../game/progress.js";
 
 const DIFFICULTY_META = [
   {
@@ -87,19 +88,41 @@ export class ScreenManager {
   _buildLevelSelect() {
     const wrap = document.createElement("div");
     wrap.className = "screen-card screen-wide fade-in";
+    const progress = loadProgress();
+    const totalStars = ["easy", "medium", "hard"].reduce(
+      (sum, id) => sum + (progress[id]?.bestStars || 0),
+      0
+    );
 
-    const cardsHtml = DIFFICULTY_META.map(
-      (lvl) => `
+    const cardsHtml = DIFFICULTY_META.map((lvl) => {
+      const rec = progress[lvl.id];
+      const stars = rec?.bestStars || 0;
+      const starStr = "★".repeat(stars) + "☆".repeat(3 - stars);
+      const bestLine = rec
+        ? `Best: ${rec.bestScore} · ${rec.bestMoves} moves`
+        : "Not cleared yet";
+      const clearedTag = rec?.completed
+        ? `<span class="level-cleared">Cleared</span>`
+        : "";
+
+      return `
       <button class="level-card" data-difficulty="${lvl.id}">
-        <span class="level-badge ${lvl.badgeClass}">${lvl.title}</span>
+        <div class="level-card-top">
+          <span class="level-badge ${lvl.badgeClass}">${lvl.title}</span>
+          ${clearedTag}
+        </div>
         <strong>${lvl.subtitle}</strong>
         <span class="level-desc">${lvl.description}</span>
+        <div class="level-meta">
+          <span class="level-stars" aria-label="${stars} of 3 stars">${starStr}</span>
+          <span class="level-best">${bestLine}</span>
+        </div>
       </button>
-    `
-    ).join("");
+    `;
+    }).join("");
 
     wrap.innerHTML = `
-      <p class="eyebrow">Choose Reef Depth</p>
+      <p class="eyebrow">Choose Reef Depth · ★ ${totalStars} / 9</p>
       <h2>Select Difficulty</h2>
       <div class="level-grid">${cardsHtml}</div>
       <div class="btn-row">

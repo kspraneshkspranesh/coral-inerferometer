@@ -244,6 +244,44 @@ body {
   line-height: 1.4;
 }
 
+.level-card-top {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.level-cleared {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  border: 1px solid rgba(56, 239, 212, 0.35);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.level-meta {
+  margin-top: auto;
+  padding-top: 8px;
+  width: 100%;
+  border-top: 1px solid rgba(138, 180, 192, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.level-stars {
+  color: var(--accent-gold);
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+}
+
+.level-best {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
 .playing-hud {
   position: absolute;
   top: 14px;
