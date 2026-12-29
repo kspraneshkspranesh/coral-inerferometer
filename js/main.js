@@ -14,6 +14,7 @@ import { evaluateResonators } from "./game/resonator.js";
 import { BackdropRenderer } from "./render/backdrop.js";
 import { BeamRenderer } from "./render/beamRenderer.js";
 import { GridRenderer } from "./render/gridRenderer.js";
+import { OscilloscopeRenderer } from "./render/oscilloscope.js";
 import { ScreenManager } from "./ui/screens.js";
 
 /**
@@ -35,6 +36,7 @@ new ScreenManager(overlayEl, stateMachine);
 const backdrop = new BackdropRenderer(46);
 const gridRenderer = new GridRenderer();
 const beamRenderer = new BeamRenderer();
+const oscilloscope = new OscilloscopeRenderer();
 const moveHistory = new MoveHistory();
 
 let beamState = { segments: [], arrivals: new Map(), interferences: new Map() };
@@ -213,6 +215,7 @@ function render(elapsed, fps) {
   ) {
     gridRenderer.render(ctx, reefGrid, elapsed);
     beamRenderer.render(ctx, reefGrid, beamState, elapsed);
+    oscilloscope.render(ctx, width, height, reefGrid, beamState, elapsed);
   }
 
   ctx.textAlign = "left";
