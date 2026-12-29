@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coral Interferometer</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1>Coral Interferometer</h1>
+      </div>
+      <div class="status-pill" id="phase-status">Phase 1 · Shell Ready</div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="960" height="600" aria-label="Coral Interferometer 2D Game Canvas"></canvas>
+      <div id="ui-overlay" class="ui-overlay" aria-live="polite"></div>
+    </main>
+
+    <footer class="bottom-bar">
+      <span>Levels: Easy · Medium · Hard</span>
+      <span>HTML5 Canvas · CSS3 · Vanilla JS</span>
+    </footer>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
