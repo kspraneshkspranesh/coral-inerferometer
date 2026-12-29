@@ -11,6 +11,7 @@ import {
 import { CELL_TYPES, ReefGrid } from "./game/grid.js";
 import { evaluateHazards } from "./game/hazards.js";
 import { loadLevelIntoGrid } from "./game/levels.js";
+import { calculateScoreAndStars, saveLevelResult } from "./game/progress.js";
 import { evaluateResonators } from "./game/resonator.js";
 import { BackdropRenderer } from "./render/backdrop.js";
 import { BeamRenderer } from "./render/beamRenderer.js";
@@ -250,7 +251,19 @@ function update(dt) {
     if (allCharged && hazardStatus.safe && !victoryTriggered) {
       victoryTriggered = true;
       sound.playResonanceChord();
-      stateMachine.transition(GAME_STATES.VICTORY);
+      const diff = stateMachine.payload.difficulty || "easy";
+      const { score, stars } = calculateScoreAndStars(
+        movesUsed,
+        currentLevel?.parMoves ?? 2,
+        diff
+      );
+      saveLevelResult(diff, { score, stars, moves: movesUsed });
+      stateMachine.transition(GAME_STATES.VICTORY, {
+        score,
+        stars,
+        moves: movesUsed,
+        parMoves: currentLevel?.parMoves ?? 2,
+      });
     }
   }
 }

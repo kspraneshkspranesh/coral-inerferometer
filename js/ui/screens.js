@@ -185,11 +185,20 @@ export class ScreenManager {
     const order = ["easy", "medium", "hard"];
     const idx = order.indexOf(payload.difficulty || "easy");
     const nextDiff = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : null;
+    const stars = payload.stars ?? 3;
+    const starText = "★".repeat(stars) + "☆".repeat(Math.max(0, 3 - stars));
+    const score = payload.score ?? 0;
+    const moves = payload.moves ?? 0;
+    const parMoves = payload.parMoves ?? "-";
 
     card.innerHTML = `
       <p class="eyebrow">${diff} · Harmonic Resonance Achieved</p>
       <h2>Reef Restored!</h2>
-      <p class="subtitle">All coral resonator nodes are synchronized.</p>
+      <div class="star-row" aria-label="${stars} out of 3 stars">${starText}</div>
+      <div class="score-stats">
+        <span>Score: <strong>${score}</strong></span>
+        <span>Moves: <strong>${moves}</strong> (Par ${parMoves})</span>
+      </div>
       <div class="btn-row">
         ${
           nextDiff
