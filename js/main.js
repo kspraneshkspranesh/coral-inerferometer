@@ -3,6 +3,7 @@ import { GameLoop } from "./engine/loop.js";
 import { GAME_STATES, StateMachine } from "./engine/stateMachine.js";
 import { traceBeams } from "./game/beamEngine.js";
 import { CELL_TYPES, ReefGrid } from "./game/grid.js";
+import { evaluateResonators } from "./game/resonator.js";
 import { BackdropRenderer } from "./render/backdrop.js";
 import { BeamRenderer } from "./render/beamRenderer.js";
 import { GridRenderer } from "./render/gridRenderer.js";
@@ -28,9 +29,17 @@ const backdrop = new BackdropRenderer(46);
 const gridRenderer = new GridRenderer();
 const beamRenderer = new BeamRenderer();
 
-let beamState = { segments: [], arrivals: new Map() };
+let beamState = { segments: [], arrivals: new Map(), interferences: new Map() };
+let resonatorStatus = { total: 0, satisfiedCount: 0, allSatisfied: false };
+let victoryTriggered = false;
+
+function recalcBeams() {
+  beamState = traceBeams(reefGrid);
+  resonatorStatus = evaluateResonators(reefGrid, beamState);
+}
 
 function seedDemoEmitters() {
+  victoryTriggered = false;
   reefGrid.reset();
   reefGrid.setCell(1, 2, {
     type: CELL_TYPES.EMITTER,
@@ -49,13 +58,14 @@ function seedDemoEmitters() {
   });
   reefGrid.setCell(4, 4, {
     type: CELL_TYPES.MIRROR,
-    rotation: 90,
-  });
-  reefGrid.setCell(8, 2, {
-    type: CELL_TYPES.MIRROR,
     rotation: 0,
   });
-  beamState = traceBeams(reefGrid);
+  reefGrid.setCell(8, 2, {
+    type: CELL_TYPES.RESONATOR,
+    requiredAmplitude: 0.5,
+    requiredPhase: Math.PI / 2,
+  });
+  recalcBeams();
 }
 
 seedDemoEmitters();
@@ -101,7 +111,7 @@ canvasEl.addEventListener("click", (event) => {
   const cell = reefGrid.getCell(coord.col, coord.row);
   if (cell && !cell.locked && cell.type === CELL_TYPES.SHIFTER) {
     cell.phaseShift = ((cell.phaseShift ?? 0) + Math.PI / 2) % (Math.PI * 2);
-    beamState = traceBeams(reefGrid);
+    recalcBeams();
     return;
   }
 
@@ -113,7 +123,7 @@ canvasEl.addEventListener("click", (event) => {
       cell.type === CELL_TYPES.SPLITTER);
   if (rotatable) {
     cell.rotation = (cell.rotation + 90) % 360;
-    beamState = traceBeams(reefGrid);
+    recalcBeams();
   }
 });
 
@@ -129,6 +139,29 @@ window.addEventListener("keydown", (event) => {
 function update(dt) {
   if (stateMachine.current === GAME_STATES.PAUSED) return;
   backdrop.update(dt);
+
+  if (stateMachine.current === GAME_STATES.PLAYING) {
+    let allCharged = resonatorStatus.allSatisfied;
+    for (let r = 0; r < reefGrid.rows; r++) {
+      for (let c = 0; c < reefGrid.cols; c++) {
+        const cell = reefGrid.getCell(c, r);
+        if (!cell || cell.type !== CELL_TYPES.RESONATOR) continue;
+        const target = cell.satisfied ? 1 : 0;
+        const speed = cell.satisfied ? 1.8 : 2.5;
+        if (cell.charge < target) {
+          cell.charge = Math.min(1, cell.charge + dt * speed);
+        } else if (cell.charge > target) {
+          cell.charge = Math.max(0, cell.charge - dt * speed);
+        }
+        if (cell.charge < 0.98) allCharged = false;
+      }
+    }
+
+    if (allCharged && !victoryTriggered) {
+      victoryTriggered = true;
+      stateMachine.transition(GAME_STATES.VICTORY);
+    }
+  }
 }
 
 function render(elapsed, fps) {

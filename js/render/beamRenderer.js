@@ -98,6 +98,8 @@ export class BeamRenderer {
           this._drawSplitter(ctx, x, y, cellSize, cell);
         } else if (cell.type === CELL_TYPES.SHIFTER) {
           this._drawShifter(ctx, x, y, cellSize, cell);
+        } else if (cell.type === CELL_TYPES.RESONATOR) {
+          this._drawResonator(ctx, x, y, cellSize, cell, elapsed);
         }
       }
     }
@@ -226,6 +228,66 @@ export class BeamRenderer {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, 0, 1);
+
+    ctx.restore();
+  }
+
+  _drawResonator(ctx, x, y, cellSize, cell, elapsed) {
+    const r = cellSize * 0.33;
+    const charge = Math.max(0, Math.min(1, cell.charge ?? 0));
+    const satisfied = Boolean(cell.satisfied);
+    const baseColor = cell.invertGoal ? "#ff6b8b" : "#38efd4";
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Outer coral petals (bloom as charge approaches 1)
+    const petalCount = 6;
+    for (let i = 0; i < petalCount; i++) {
+      const a = (i * Math.PI * 2) / petalCount + elapsed * (satisfied ? 0.8 : 0.15);
+      const dist = r * (0.62 + charge * 0.25);
+      const px = Math.cos(a) * dist;
+      const py = Math.sin(a) * dist;
+      ctx.fillStyle = satisfied
+        ? "rgba(56, 239, 212, 0.85)"
+        : "rgba(138, 180, 192, 0.28)";
+      ctx.beginPath();
+      ctx.arc(px, py, r * (0.16 + charge * 0.08), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Core housing
+    ctx.fillStyle = "rgba(6, 26, 38, 0.92)";
+    ctx.strokeStyle = satisfied ? "#ffd166" : "rgba(138, 180, 192, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Charge progress arc
+    if (charge > 0.01) {
+      ctx.strokeStyle = baseColor;
+      ctx.shadowColor = baseColor;
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.82, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // Requirement label inside core
+    ctx.fillStyle = satisfied ? "#ffd166" : "#e6f7f5";
+    ctx.font = `600 ${Math.max(9, Math.round(cellSize * 0.17))}px Consolas, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const reqText = cell.invertGoal
+      ? "0×"
+      : cell.requiredPhase !== null && cell.requiredPhase !== undefined
+      ? formatPhaseLabel(cell.requiredPhase)
+      : `${cell.requiredAmplitude ?? 0.5}`;
+    ctx.fillText(reqText, 0, 1);
 
     ctx.restore();
   }
