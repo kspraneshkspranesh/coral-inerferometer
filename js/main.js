@@ -73,6 +73,7 @@ function startLevel(difficulty = "easy") {
   currentLevel = loadLevelIntoGrid(reefGrid, difficulty);
   stateMachine.payload.moves = 0;
   stateMachine.payload.maxMoves = currentLevel.maxMoves;
+  stateMachine.payload.hint = currentLevel.hint;
   reefGrid.computeLayout(canvasMgr.width, canvasMgr.height);
   recalcBeams();
   updateMoveHud();
@@ -218,6 +219,12 @@ window.addEventListener("keydown", (event) => {
   } else if (key === "m") {
     event.preventDefault();
     toggleMute();
+  } else if (key === "h") {
+    event.preventDefault();
+    window.dispatchEvent(new CustomEvent("reef:toggleHint"));
+  } else if (key === "?" || key === "/") {
+    event.preventDefault();
+    window.dispatchEvent(new CustomEvent("reef:toggleGuide"));
   }
 });
 

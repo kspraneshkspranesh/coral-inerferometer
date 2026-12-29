@@ -152,15 +152,50 @@ export class ScreenManager {
     const maxMoves = payload.maxMoves;
     const movesText = maxMoves ? `Moves: ${moves}/${maxMoves}` : `Moves: ${moves}`;
     const muteLabel = payload.muted ? "Sound: Off" : "Sound: On";
+    const hintText = payload.hint || "Align optical nodes to energize all resonators.";
+
     hud.innerHTML = `
-      <div class="hud-badge">Level: ${diff} · <span id="hud-moves">${movesText}</span></div>
-      <div class="hud-actions">
-        <button class="btn btn-small" id="btn-mute" data-action="mute">${muteLabel}</button>
-        <button class="btn btn-small" data-action="undo">Undo (Z)</button>
-        <button class="btn btn-small" data-action="reset">Reset</button>
-        <button class="btn btn-small" data-action="pause">Pause (Esc)</button>
+      <div class="hud-top-row">
+        <div class="hud-badge">Level: ${diff} · <span id="hud-moves">${movesText}</span></div>
+        <div class="hud-actions">
+          <button class="btn btn-small" data-action="hint">Hint (H)</button>
+          <button class="btn btn-small" data-action="guide">Guide (?)</button>
+          <button class="btn btn-small" id="btn-mute" data-action="mute">${muteLabel}</button>
+          <button class="btn btn-small" data-action="undo">Undo (Z)</button>
+          <button class="btn btn-small" data-action="reset">Reset</button>
+          <button class="btn btn-small" data-action="pause">Pause (Esc)</button>
+        </div>
+      </div>
+      <div class="hint-banner hidden" id="hint-banner">
+        <strong>Hint:</strong> ${hintText}
+      </div>
+      <div class="legend-modal hidden" id="legend-modal" role="dialog" aria-label="Component Guide">
+        <div class="legend-card">
+          <div class="legend-header">
+            <h3>Reef Interferometer Guide</h3>
+            <button class="btn btn-small" data-action="close-guide">Close</button>
+          </div>
+          <ul class="legend-list">
+            <li><span class="leg-tag leg-cyan">Mirror</span> Reflects beams 90° (/ or \\). Click or press <strong>R</strong> to rotate.</li>
+            <li><span class="leg-tag leg-gold">Splitter</span> Splits beam 50/50 straight and 90°.</li>
+            <li><span class="leg-tag leg-violet">Shifter</span> Adds phase shift (0, π/2, π, 3π/2) to passing waves.</li>
+            <li><span class="leg-tag leg-cyan">Resonator</span> Match required amplitude & phase (or <strong>0×</strong> cancellation).</li>
+            <li><span class="leg-tag leg-coral">Deadzone</span> Abyssal vortex — cancel or route beams around it!</li>
+          </ul>
+        </div>
       </div>
     `;
+
+    const toggleHint = () => {
+      hud.querySelector("#hint-banner")?.classList.toggle("hidden");
+    };
+    const toggleGuide = () => {
+      hud.querySelector("#legend-modal")?.classList.toggle("hidden");
+    };
+
+    hud.querySelector('[data-action="hint"]').addEventListener("click", toggleHint);
+    hud.querySelector('[data-action="guide"]').addEventListener("click", toggleGuide);
+    hud.querySelector('[data-action="close-guide"]').addEventListener("click", toggleGuide);
     hud.querySelector('[data-action="mute"]').addEventListener("click", () => {
       window.dispatchEvent(new CustomEvent("reef:toggleMute"));
     });
@@ -173,6 +208,14 @@ export class ScreenManager {
     hud.querySelector('[data-action="pause"]').addEventListener("click", () => {
       this.sm.transition(GAME_STATES.PAUSED);
     });
+
+    if (this._onToggleHint) window.removeEventListener("reef:toggleHint", this._onToggleHint);
+    if (this._onToggleGuide) window.removeEventListener("reef:toggleGuide", this._onToggleGuide);
+    this._onToggleHint = toggleHint;
+    this._onToggleGuide = toggleGuide;
+    window.addEventListener("reef:toggleHint", toggleHint);
+    window.addEventListener("reef:toggleGuide", toggleGuide);
+
     return hud;
   }
 

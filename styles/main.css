@@ -284,13 +284,104 @@ body {
 
 .playing-hud {
   position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
+  inset: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.hud-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  pointer-events: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.hint-banner {
+  align-self: center;
+  max-width: 680px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(7, 27, 42, 0.9);
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.legend-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 10, 18, 0.6);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  z-index: 20;
+}
+
+.legend-card {
+  width: min(480px, 92vw);
+  padding: 20px;
+  border-radius: 16px;
+  background: rgba(7, 27, 42, 0.96);
+  border: 1px solid var(--border-glow);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+
+.legend-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.legend-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.leg-tag {
+  display: inline-block;
+  min-width: 68px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  margin-right: 6px;
+}
+
+.leg-cyan {
+  background: rgba(56, 239, 212, 0.18);
+  color: var(--accent-cyan);
+}
+
+.leg-gold {
+  background: rgba(255, 209, 102, 0.18);
+  color: var(--accent-gold);
+}
+
+.leg-violet {
+  background: rgba(179, 136, 255, 0.2);
+  color: #b388ff;
+}
+
+.leg-coral {
+  background: rgba(255, 107, 139, 0.2);
+  color: var(--accent-coral);
 }
 
 .hud-badge {
