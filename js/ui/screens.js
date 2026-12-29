@@ -131,9 +131,17 @@ export class ScreenManager {
     hud.innerHTML = `
       <div class="hud-badge">Level: ${diff} · <span id="hud-moves">${movesText}</span></div>
       <div class="hud-actions">
+        <button class="btn btn-small" data-action="undo">Undo (Z)</button>
+        <button class="btn btn-small" data-action="reset">Reset</button>
         <button class="btn btn-small" data-action="pause">Pause (Esc)</button>
       </div>
     `;
+    hud.querySelector('[data-action="undo"]').addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent("reef:undo"));
+    });
+    hud.querySelector('[data-action="reset"]').addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent("reef:reset"));
+    });
     hud.querySelector('[data-action="pause"]').addEventListener("click", () => {
       this.sm.transition(GAME_STATES.PAUSED);
     });

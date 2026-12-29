@@ -2,6 +2,11 @@ import { CanvasManager } from "./engine/canvas.js";
 import { GameLoop } from "./engine/loop.js";
 import { GAME_STATES, StateMachine } from "./engine/stateMachine.js";
 import { traceBeams } from "./game/beamEngine.js";
+import {
+  interactWithCell,
+  MoveHistory,
+  moveSelection,
+} from "./game/controls.js";
 import { CELL_TYPES, ReefGrid } from "./game/grid.js";
 import { evaluateHazards } from "./game/hazards.js";
 import { loadLevelIntoGrid } from "./game/levels.js";
@@ -30,6 +35,7 @@ new ScreenManager(overlayEl, stateMachine);
 const backdrop = new BackdropRenderer(46);
 const gridRenderer = new GridRenderer();
 const beamRenderer = new BeamRenderer();
+const moveHistory = new MoveHistory();
 
 let beamState = { segments: [], arrivals: new Map(), interferences: new Map() };
 let resonatorStatus = { total: 0, satisfiedCount: 0, allSatisfied: false };
@@ -55,6 +61,7 @@ function recalcBeams() {
 function startLevel(difficulty = "easy") {
   victoryTriggered = false;
   movesUsed = 0;
+  moveHistory.clear();
   currentLevel = loadLevelIntoGrid(reefGrid, difficulty);
   stateMachine.payload.moves = 0;
   stateMachine.payload.maxMoves = currentLevel.maxMoves;
@@ -96,56 +103,73 @@ canvasEl.addEventListener("pointerleave", () => {
   reefGrid.hovered = null;
 });
 
+function applyMoveOnCell(coord) {
+  if (!interactWithCell(reefGrid, coord, moveHistory)) return;
+  movesUsed++;
+  recalcBeams();
+  updateMoveHud();
+  if (
+    currentLevel?.maxMoves &&
+    movesUsed >= currentLevel.maxMoves &&
+    !(resonatorStatus.allSatisfied && hazardStatus.safe)
+  ) {
+    stateMachine.transition(GAME_STATES.GAME_OVER);
+  }
+}
+
+function undoLastMove() {
+  if (stateMachine.current !== GAME_STATES.PLAYING) return;
+  if (!moveHistory.undo(reefGrid)) return;
+  movesUsed = Math.max(0, movesUsed - 1);
+  recalcBeams();
+  updateMoveHud();
+}
+
 canvasEl.addEventListener("click", (event) => {
   if (stateMachine.current !== GAME_STATES.PLAYING) return;
   const { x, y } = getCanvasCoords(event);
   const coord = reefGrid.screenToCell(x, y);
   reefGrid.selected = coord;
-  if (!coord) return;
+  applyMoveOnCell(coord);
+});
 
-  const cell = reefGrid.getCell(coord.col, coord.row);
-  if (cell && !cell.locked && cell.type === CELL_TYPES.SHIFTER) {
-    cell.phaseShift = ((cell.phaseShift ?? 0) + Math.PI / 2) % (Math.PI * 2);
-    movesUsed++;
-    recalcBeams();
-    updateMoveHud();
-    if (
-      currentLevel?.maxMoves &&
-      movesUsed >= currentLevel.maxMoves &&
-      !(resonatorStatus.allSatisfied && hazardStatus.safe)
-    ) {
-      stateMachine.transition(GAME_STATES.GAME_OVER);
+window.addEventListener("reef:undo", undoLastMove);
+window.addEventListener("reef:reset", () => {
+  if (stateMachine.current !== GAME_STATES.PLAYING) return;
+  startLevel(stateMachine.payload.difficulty || "easy");
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (stateMachine.current === GAME_STATES.PLAYING) {
+      stateMachine.transition(GAME_STATES.PAUSED);
+    } else if (stateMachine.current === GAME_STATES.PAUSED) {
+      stateMachine.transition(GAME_STATES.PLAYING);
     }
     return;
   }
 
-  const rotatable =
-    cell &&
-    !cell.locked &&
-    (cell.type === CELL_TYPES.EMITTER ||
-      cell.type === CELL_TYPES.MIRROR ||
-      cell.type === CELL_TYPES.SPLITTER);
-  if (rotatable) {
-    cell.rotation = (cell.rotation + 90) % 360;
-    movesUsed++;
-    recalcBeams();
-    updateMoveHud();
-    if (
-      currentLevel?.maxMoves &&
-      movesUsed >= currentLevel.maxMoves &&
-      !(resonatorStatus.allSatisfied && hazardStatus.safe)
-    ) {
-      stateMachine.transition(GAME_STATES.GAME_OVER);
-    }
-  }
-});
+  if (stateMachine.current !== GAME_STATES.PLAYING) return;
 
-window.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  if (stateMachine.current === GAME_STATES.PLAYING) {
-    stateMachine.transition(GAME_STATES.PAUSED);
-  } else if (stateMachine.current === GAME_STATES.PAUSED) {
-    stateMachine.transition(GAME_STATES.PLAYING);
+  const key = event.key.toLowerCase();
+  if (key === "arrowup" || key === "w") {
+    event.preventDefault();
+    moveSelection(reefGrid, 0, -1);
+  } else if (key === "arrowdown" || key === "s") {
+    event.preventDefault();
+    moveSelection(reefGrid, 0, 1);
+  } else if (key === "arrowleft" || key === "a") {
+    event.preventDefault();
+    moveSelection(reefGrid, -1, 0);
+  } else if (key === "arrowright" || key === "d") {
+    event.preventDefault();
+    moveSelection(reefGrid, 1, 0);
+  } else if (key === "r" || key === "enter" || key === " ") {
+    event.preventDefault();
+    applyMoveOnCell(reefGrid.selected);
+  } else if (key === "z") {
+    event.preventDefault();
+    undoLastMove();
   }
 });
 
